@@ -2,33 +2,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/catalogos_repository.dart';
 
-/// Agrupa los 3 catálogos necesarios para el formulario de registro del operador.
+/// Agrupa los catálogos activos requeridos para el registro de un operador.
+///
+/// Contexto: App Prestador - Formulario de registro.
+/// Reglas UI/Negocio: Usa Actividades (M:N) en lugar de TiposOperador.
 class CatalogosRegistroOperador {
   final List<MedioTransporte> mediosTransporte;
-  final List<TipoOperador> tiposOperador;
+  final List<Actividad> actividades;
   final List<MedioPago> mediosPago;
 
   const CatalogosRegistroOperador({
     required this.mediosTransporte,
-    required this.tiposOperador,
+    required this.actividades,
     required this.mediosPago,
   });
 }
 
-/// Carga en paralelo las 3 listas desde el backend en Azure.
+/// Carga en paralelo transporte, actividades y medios de pago desde el Backend.
 final catalogosRegistroOperadorProvider =
     FutureProvider.autoDispose<CatalogosRegistroOperador>((ref) async {
       final repository = ref.read(catalogosRepositoryProvider);
 
-      final resultados = await Future.wait([
-        repository.getMediosTransporte(),
-        repository.getTiposOperador(),
-        repository.getMediosPago(),
-      ]);
+      final mediosTransporte = await repository.getMediosTransporte();
+      final actividades = await repository.getActividades();
+      final mediosPago = await repository.getMediosPago();
 
       return CatalogosRegistroOperador(
-        mediosTransporte: resultados[0] as List<MedioTransporte>,
-        tiposOperador: resultados[1] as List<TipoOperador>,
-        mediosPago: resultados[2] as List<MedioPago>,
+        mediosTransporte: mediosTransporte,
+        actividades: actividades,
+        mediosPago: mediosPago,
       );
     });

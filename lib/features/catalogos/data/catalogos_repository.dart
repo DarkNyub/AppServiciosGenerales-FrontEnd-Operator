@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_provider.dart';
 
-// --- MODELOS REALES DEL BACKEND ---
-
+/// Modelo de medio de transporte activo devuelto por el Backend.
 class MedioTransporte {
   final int id;
   final String nombre;
@@ -25,26 +24,41 @@ class MedioTransporte {
   }
 }
 
-class TipoOperador {
+/// Modelo de actividad de servicio disponible para vinculación M:N del operador.
+///
+/// Contexto: App Prestador - Selección de actividades en registro y perfil.
+/// Reglas UI/Negocio: Reemplaza TipoOperador para cumplir soporte multi-vertical OCP.
+class Actividad {
   final int id;
+  final int categoriaId;
   final String nombre;
-  final bool activo;
+  final int precioBase;
+  final bool requiereEquipo;
+  final String? imagenUrl;
 
-  const TipoOperador({
+  const Actividad({
     required this.id,
+    required this.categoriaId,
     required this.nombre,
-    this.activo = true,
+    required this.precioBase,
+    required this.requiereEquipo,
+    this.imagenUrl,
   });
 
-  factory TipoOperador.fromJson(Map<String, dynamic> json) {
-    return TipoOperador(
+  factory Actividad.fromJson(Map<String, dynamic> json) {
+    return Actividad(
       id: json['id'] ?? json['Id'],
+      categoriaId: json['categoriaId'] ?? json['CategoriaId'] ?? 0,
       nombre: json['nombre'] ?? json['Nombre'] ?? '',
-      activo: json['activo'] ?? json['Activo'] ?? true,
+      precioBase: ((json['precioBase'] ?? json['PrecioBase'] ?? 0) as num)
+          .toInt(),
+      requiereEquipo: json['requiereEquipo'] ?? json['RequiereEquipo'] ?? false,
+      imagenUrl: json['imagenUrl'] ?? json['ImagenUrl'],
     );
   }
 }
 
+/// Modelo de medio de pago activo para dispersión de ganancias al prestador.
 class MedioPago {
   final int id;
   final String nombre;
@@ -81,12 +95,15 @@ class MedioPago {
   }
 }
 
-// --- REPOSITORIO ---
-
+/// Provider del repositorio de catálogos para App Prestador.
 final catalogosRepositoryProvider = Provider<CatalogosRepository>((ref) {
   return CatalogosRepository(ref.read(dioProvider));
 });
 
+/// Consume los catálogos dinámicos activos del Backend para el registro del prestador.
+///
+/// Contexto: App Prestador - Carga inicial de registro.
+/// Reglas UI/Negocio: Solo muestra elementos activos gobernados desde PostgreSQL.
 class CatalogosRepository {
   final Dio _dio;
 
@@ -104,15 +121,17 @@ class CatalogosRepository {
     }
   }
 
-  /// GET /api/Catalogos/tipos-operador
-  Future<List<TipoOperador>> getTiposOperador() async {
+  /// GET /api/Catalogos/actividades
+  Future<List<Actividad>> getActividades() async {
     try {
-      final response = await _dio.get('/Catalogos/tipos-operador');
+      final response = await _dio.get('/Catalogos/actividades');
       return (response.data as List)
-          .map((e) => TipoOperador.fromJson(e as Map<String, dynamic>))
+          .map((e) => Actividad.fromJson(e as Map<String, dynamic>))
           .toList();
     } on DioException catch (e) {
-      throw Exception(_extraerError(e, 'Error al cargar tipos de operador'));
+      throw Exception(
+        _extraerError(e, 'Error al cargar actividades disponibles'),
+      );
     }
   }
 

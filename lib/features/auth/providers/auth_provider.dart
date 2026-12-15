@@ -64,13 +64,17 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   /// Registro completo de operador y cambio automático a estado autenticado.
+  /// Ejecuta el registro de operador con múltiples actividades y actualiza el estado de sesión.
+  ///
+  /// Contexto: App Prestador - Gestión de autenticación.
+  /// Reglas UI/Negocio: Delega la validación de catálogos y checks KYC al Backend.
   Future<bool> registrarOperador({
     required String nombreCompleto,
     required String email,
     required String password,
     required String telefono,
     required int medioTransporteId,
-    required int tipoOperadorId,
+    required List<int> actividadIds,
     required int medioPagoId,
     required String numeroCuentaPago,
   }) async {
@@ -84,7 +88,7 @@ class AuthNotifier extends Notifier<AuthState> {
         password: password,
         telefono: telefono,
         medioTransporteId: medioTransporteId,
-        tipoOperadorId: tipoOperadorId,
+        actividadIds: actividadIds,
         medioPagoId: medioPagoId,
         numeroCuentaPago: numeroCuentaPago,
       );

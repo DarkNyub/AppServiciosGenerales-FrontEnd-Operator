@@ -7,6 +7,10 @@ import '../../catalogos/providers/catalogos_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/auth_state.dart';
 
+/// Pantalla de registro de prestadores con selección múltiple de actividades y datos de pago.
+///
+/// Contexto: App Prestador - Alta de nuevo operador.
+/// Reglas UI/Negocio: Exige al menos una actividad activa y advierte que la disponibilidad depende de checks KYC/bancario.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -22,9 +26,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passCtrl = TextEditingController();
   final _cuentaPagoCtrl = TextEditingController();
 
-  int? _tipoOperadorId;
+  final Set<int> _actividadIdsSeleccionadas = {};
   int? _medioTransporteId;
   int? _medioPagoId;
+  bool _mostrarErrorActividades = false;
 
   @override
   void dispose() {
@@ -176,25 +181,63 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
 
                   const SizedBox(height: 24),
-                  _sectionLabel('Perfil de Trabajo'),
-                  DropdownButtonFormField<int>(
-                    initialValue: _tipoOperadorId,
-                    decoration: _inputStyle(
-                      'Especialidad / Tipo de Operador',
-                      Icons.badge_outlined,
+                  _sectionLabel('Actividades que puedes prestar'),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _mostrarErrorActividades
+                            ? Colors.red
+                            : Colors.grey.shade200,
+                      ),
                     ),
-                    items: catalogos.tiposOperador
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.nombre),
+                    child: catalogos.actividades.isEmpty
+                        ? Text(
+                            'No hay actividades activas disponibles en este momento.',
+                            style: TextStyle(color: Colors.grey[600]),
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: catalogos.actividades.map((actividad) {
+                              final seleccionada = _actividadIdsSeleccionadas
+                                  .contains(actividad.id);
+                              return FilterChip(
+                                label: Text(actividad.nombre),
+                                selected: seleccionada,
+                                onSelected: (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      _actividadIdsSeleccionadas.add(
+                                        actividad.id,
+                                      );
+                                    } else {
+                                      _actividadIdsSeleccionadas.remove(
+                                        actividad.id,
+                                      );
+                                    }
+                                    if (_actividadIdsSeleccionadas.isNotEmpty) {
+                                      _mostrarErrorActividades = false;
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
                           ),
-                        )
-                        .toList(),
-                    onChanged: (val) => setState(() => _tipoOperadorId = val),
-                    validator: (v) =>
-                        v == null ? 'Selecciona tu especialidad' : null,
                   ),
+                  if (_mostrarErrorActividades) ...[
+                    const SizedBox(height: 6),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Text(
+                        'Selecciona al menos una actividad',
+                        style: TextStyle(color: Colors.red, fontSize: 12),
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int>(
                     initialValue: _medioTransporteId,
@@ -251,12 +294,50 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         : null,
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.verified_user_outlined,
+                          color: Colors.blue,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Al registrarte, tu perfil inicia en revisión de identidad (KYC) y validación bancaria antes de poder conectarte a recibir servicios.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.blue[900],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
                   authState.isLoading
                       ? const Center(child: CircularProgressIndicator())
                       : FilledButton(
                           onPressed: () async {
-                            if (_formKey.currentState!.validate()) {
+                            final formValido = _formKey.currentState!
+                                .validate();
+                            final tieneActividades =
+                                _actividadIdsSeleccionadas.isNotEmpty;
+                            setState(
+                              () =>
+                                  _mostrarErrorActividades = !tieneActividades,
+                            );
+
+                            if (formValido && tieneActividades) {
                               final success = await ref
                                   .read(authProvider.notifier)
                                   .registrarOperador(
@@ -265,7 +346,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     password: _passCtrl.text.trim(),
                                     telefono: _telefonoCtrl.text.trim(),
                                     medioTransporteId: _medioTransporteId!,
-                                    tipoOperadorId: _tipoOperadorId!,
+                                    actividadIds: _actividadIdsSeleccionadas
+                                        .toList(),
                                     medioPagoId: _medioPagoId!,
                                     numeroCuentaPago: _cuentaPagoCtrl.text
                                         .trim(),
@@ -283,7 +365,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                           ),
                           child: const Text(
-                            'Registrarme y Empezar',
+                            'Registrarme',
                             style: TextStyle(fontSize: 16),
                           ),
                         ),

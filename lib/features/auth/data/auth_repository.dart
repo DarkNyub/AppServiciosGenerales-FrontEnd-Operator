@@ -84,14 +84,17 @@ class AuthRepository {
     await _tokenStorage.deleteToken();
   }
 
-  /// Registra un nuevo operador con sus catálogos y datos de cobro, e inicia su sesión.
+  /// Registra un nuevo operador con sus actividades habilitadas y datos bancarios.
+  ///
+  /// Contexto: App Prestador - Alta de operador en Backend .NET 10.
+  /// Reglas UI/Negocio: Envía actividadIds (M:N), medioPagoId y numeroCuentaPago; inicia pendiente de KYC.
   Future<bool> registrarOperador({
     required String nombreCompleto,
     required String email,
     required String password,
     required String telefono,
     required int medioTransporteId,
-    required int tipoOperadorId,
+    required List<int> actividadIds,
     required int medioPagoId,
     required String numeroCuentaPago,
   }) async {
@@ -104,7 +107,7 @@ class AuthRepository {
           'password': password,
           'telefono': telefono,
           'medioTransporteId': medioTransporteId,
-          'tipoOperadorId': tipoOperadorId,
+          'actividadIds': actividadIds,
           'medioPagoId': medioPagoId,
           'numeroCuentaPago': numeroCuentaPago,
         },
@@ -125,7 +128,9 @@ class AuthRepository {
       return await login(email, password);
     } on DioException catch (e) {
       final mensajeError = e.response?.data is Map
-          ? (e.response?.data['mensaje'] ?? 'Error al registrar operador')
+          ? (e.response?.data['mensaje'] ??
+                e.response?.data['Mensaje'] ??
+                'Error al registrar operador')
           : 'Error de conexión al registrar';
       throw Exception(mensajeError);
     }
