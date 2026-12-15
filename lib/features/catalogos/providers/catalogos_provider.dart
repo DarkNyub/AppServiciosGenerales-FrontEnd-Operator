@@ -23,9 +23,11 @@ final catalogosRegistroOperadorProvider =
     FutureProvider.autoDispose<CatalogosRegistroOperador>((ref) async {
       final repository = ref.read(catalogosRepositoryProvider);
 
-      final mediosTransporte = await repository.getMediosTransporte();
-      final actividades = await repository.getActividades();
-      final mediosPago = await repository.getMediosPago();
+      final (mediosTransporte, actividades, mediosPago) = await (
+        repository.getMediosTransporte(),
+        repository.getActividades(),
+        repository.getMediosPago(),
+      ).wait;
 
       return CatalogosRegistroOperador(
         mediosTransporte: mediosTransporte,

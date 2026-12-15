@@ -63,7 +63,6 @@ class AuthNotifier extends Notifier<AuthState> {
     );
   }
 
-  /// Registro completo de operador y cambio automático a estado autenticado.
   /// Ejecuta el registro de operador con múltiples actividades y actualiza el estado de sesión.
   ///
   /// Contexto: App Prestador - Gestión de autenticación.
