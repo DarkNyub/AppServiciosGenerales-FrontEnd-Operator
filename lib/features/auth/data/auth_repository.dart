@@ -97,6 +97,7 @@ class AuthRepository {
     required List<int> actividadIds,
     required int medioPagoId,
     required String numeroCuentaPago,
+    int? ciudadId,
   }) async {
     try {
       final response = await _dio.post(
@@ -110,6 +111,7 @@ class AuthRepository {
           'actividadIds': actividadIds,
           'medioPagoId': medioPagoId,
           'numeroCuentaPago': numeroCuentaPago,
+          'ciudadId': ciudadId,
         },
       );
 

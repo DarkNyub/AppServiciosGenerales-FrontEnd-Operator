@@ -100,6 +100,37 @@ final catalogosRepositoryProvider = Provider<CatalogosRepository>((ref) {
   return CatalogosRepository(ref.read(dioProvider));
 });
 
+/// Modelo de ciudad con cobertura activa donde puede operar el prestador.
+class Ciudad {
+  final int id;
+  final String nombre;
+  final String codigoDane;
+  final String departamentoNombre;
+  final String paisNombre;
+  final String moneda;
+
+  const Ciudad({
+    required this.id,
+    required this.nombre,
+    required this.codigoDane,
+    required this.departamentoNombre,
+    required this.paisNombre,
+    required this.moneda,
+  });
+
+  factory Ciudad.fromJson(Map<String, dynamic> json) {
+    return Ciudad(
+      id: json['id'] ?? json['Id'],
+      nombre: json['nombre'] ?? json['Nombre'] ?? '',
+      codigoDane: json['codigoDane'] ?? json['CodigoDane'] ?? '',
+      departamentoNombre:
+          json['departamentoNombre'] ?? json['DepartamentoNombre'] ?? '',
+      paisNombre: json['paisNombre'] ?? json['PaisNombre'] ?? '',
+      moneda: json['moneda'] ?? json['Moneda'] ?? 'COP',
+    );
+  }
+}
+
 /// Consume los catálogos dinámicos activos del Backend para el registro del prestador.
 ///
 /// Contexto: App Prestador - Carga inicial de registro.
@@ -155,5 +186,17 @@ class CatalogosRepository {
           .toString();
     }
     return fallback;
+  }
+
+  /// GET /api/Catalogos/ciudades
+  Future<List<Ciudad>> getCiudades() async {
+    try {
+      final response = await _dio.get('/Catalogos/ciudades');
+      return (response.data as List)
+          .map((e) => Ciudad.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw Exception(_extraerError(e, 'Error al cargar ciudades activas'));
+    }
   }
 }

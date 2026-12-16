@@ -76,6 +76,7 @@ class AuthNotifier extends Notifier<AuthState> {
     required List<int> actividadIds,
     required int medioPagoId,
     required String numeroCuentaPago,
+    int? ciudadId,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -90,6 +91,7 @@ class AuthNotifier extends Notifier<AuthState> {
         actividadIds: actividadIds,
         medioPagoId: medioPagoId,
         numeroCuentaPago: numeroCuentaPago,
+        ciudadId: ciudadId,
       );
 
       state = state.copyWith(

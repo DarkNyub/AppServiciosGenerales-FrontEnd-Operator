@@ -28,6 +28,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   final Set<int> _actividadIdsSeleccionadas = {};
   int? _medioTransporteId;
+  int? _ciudadId;
   int? _medioPagoId;
   bool _mostrarErrorActividades = false;
 
@@ -179,6 +180,59 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ? 'Mínimo 6 caracteres'
                         : null,
                   ),
+                  const SizedBox(height: 24),
+                  _sectionLabel('Ciudad de Operación'),
+                  if (catalogos.ciudades.length == 1) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_city_rounded,
+                            color: Colors.blue,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '${catalogos.ciudades.first.nombre}, ${catalogos.ciudades.first.paisNombre}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else
+                    DropdownButtonFormField<int>(
+                      initialValue: _ciudadId,
+                      decoration: _inputStyle(
+                        'Ciudad donde prestarás servicios',
+                        Icons.location_city_rounded,
+                      ),
+                      items: catalogos.ciudades
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c.id,
+                              child: Text(
+                                '${c.nombre} (${c.departamentoNombre})',
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) => setState(() => _ciudadId = val),
+                      validator: (v) => v == null
+                          ? 'Selecciona tu ciudad de operación'
+                          : null,
+                    ),
 
                   const SizedBox(height: 24),
                   _sectionLabel('Actividades que puedes prestar'),
@@ -351,6 +405,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     medioPagoId: _medioPagoId!,
                                     numeroCuentaPago: _cuentaPagoCtrl.text
                                         .trim(),
+                                    ciudadId:
+                                        _ciudadId ??
+                                        (catalogos.ciudades.isNotEmpty
+                                            ? catalogos.ciudades.first.id
+                                            : null),
                                   );
 
                               if (success && context.mounted) {
