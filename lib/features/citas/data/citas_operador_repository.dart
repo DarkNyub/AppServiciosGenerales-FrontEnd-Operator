@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -255,7 +257,7 @@ class CitaDisponible {
   }
 }
 
-/// Resumen operativo de una Cita asignada al operador.
+/// Resumen operativo completo de una Cita asignada al operador con trazabilidad UTC de llegada y cierre.
 class CitaOperador {
   final int citaId;
   final int estadoId;
@@ -273,6 +275,15 @@ class CitaOperador {
   final String? medioPagoNombre;
   final String? clienteNombre;
   final String? clienteTelefono;
+  final DateTime? fechaLlegadaOperadorUtc;
+  final DateTime? fechaLimiteConfirmacionUtc;
+  final DateTime? fechaConfirmacionClienteUtc;
+  final DateTime? fechaFinalizacionUtc;
+  final bool tieneDiscrepanciaHorario;
+  final String? motivoCancelacion;
+  final int montoPenalizacion;
+  final int montoReembolso;
+  final bool yaCalificadaPorUsuario;
 
   const CitaOperador({
     required this.citaId,
@@ -291,11 +302,30 @@ class CitaOperador {
     this.medioPagoNombre,
     this.clienteNombre,
     this.clienteTelefono,
+    this.fechaLlegadaOperadorUtc,
+    this.fechaLimiteConfirmacionUtc,
+    this.fechaConfirmacionClienteUtc,
+    this.fechaFinalizacionUtc,
+    this.tieneDiscrepanciaHorario = false,
+    this.motivoCancelacion,
+    this.montoPenalizacion = 0,
+    this.montoReembolso = 0,
+    this.yaCalificadaPorUsuario = false,
   });
 
-  bool get estaActiva => estado == 'Asignada' || estado == 'EnCamino';
+  /// Indica si el operador mantiene acceso autorizado a requisitos Ley 1581.
+  bool get estaActiva =>
+      estado == 'Asignada' ||
+      estado == 'EnCamino' ||
+      estado == 'EnSitio' ||
+      estado == 'EnCurso';
 
   factory CitaOperador.fromJson(Map<String, dynamic> json) {
+    DateTime? parseOpcional(String camel, String pascal) {
+      final raw = json[camel] ?? json[pascal];
+      return raw != null ? DateTime.tryParse(raw.toString()) : null;
+    }
+
     final solicitudRaw =
         (json['fechaSolicitudUtc'] ?? json['FechaSolicitudUtc'] ?? '')
             .toString();
@@ -336,11 +366,43 @@ class CitaOperador {
           ?.toString(),
       clienteTelefono: (json['clienteTelefono'] ?? json['ClienteTelefono'])
           ?.toString(),
+      fechaLlegadaOperadorUtc: parseOpcional(
+        'fechaLlegadaOperadorUtc',
+        'FechaLlegadaOperadorUtc',
+      ),
+      fechaLimiteConfirmacionUtc: parseOpcional(
+        'fechaLimiteConfirmacionUtc',
+        'FechaLimiteConfirmacionUtc',
+      ),
+      fechaConfirmacionClienteUtc: parseOpcional(
+        'fechaConfirmacionClienteUtc',
+        'FechaConfirmacionClienteUtc',
+      ),
+      fechaFinalizacionUtc: parseOpcional(
+        'fechaFinalizacionUtc',
+        'FechaFinalizacionUtc',
+      ),
+      tieneDiscrepanciaHorario:
+          json['tieneDiscrepanciaHorario'] ??
+          json['TieneDiscrepanciaHorario'] ??
+          false,
+      motivoCancelacion:
+          (json['motivoCancelacion'] ?? json['MotivoCancelacion'])?.toString(),
+      montoPenalizacion:
+          ((json['montoPenalizacion'] ?? json['MontoPenalizacion'] ?? 0) as num)
+              .toInt(),
+      montoReembolso:
+          ((json['montoReembolso'] ?? json['MontoReembolso'] ?? 0) as num)
+              .toInt(),
+      yaCalificadaPorUsuario:
+          json['yaCalificadaPorUsuario'] ??
+          json['YaCalificadaPorUsuario'] ??
+          false,
     );
   }
 }
 
-/// Respuesta de formulario diligenciada por el cliente (acceso aislado Ley 1581).
+/// Respuesta de formulario diligenciada previamente (acceso aislado Ley 1581).
 class RespuestaCampoCita {
   final int campoActividadId;
   final String clave;
@@ -372,6 +434,77 @@ class RespuestaCampoCita {
   }
 }
 
+/// Campo dinámico configurable de la etapa Cierre gobernado desde PostgreSQL (OCP).
+class CampoCierreActividad {
+  final int id;
+  final int actividadId;
+  final String clave;
+  final String etiqueta;
+  final String tipoDato;
+  final String? opcionesJson;
+  final bool requerido;
+  final bool esDatoSensible;
+  final int orden;
+
+  const CampoCierreActividad({
+    required this.id,
+    required this.actividadId,
+    required this.clave,
+    required this.etiqueta,
+    required this.tipoDato,
+    this.opcionesJson,
+    required this.requerido,
+    required this.esDatoSensible,
+    required this.orden,
+  });
+
+  List<String> get opciones {
+    if (opcionesJson == null || opcionesJson!.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(opcionesJson!);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toList();
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  factory CampoCierreActividad.fromJson(Map<String, dynamic> json) {
+    return CampoCierreActividad(
+      id: ((json['id'] ?? json['Id'] ?? 0) as num).toInt(),
+      actividadId: ((json['actividadId'] ?? json['ActividadId'] ?? 0) as num)
+          .toInt(),
+      clave: (json['clave'] ?? json['Clave'] ?? '').toString(),
+      etiqueta: (json['etiqueta'] ?? json['Etiqueta'] ?? '').toString(),
+      tipoDato: (json['tipoDato'] ?? json['TipoDato'] ?? 'TEXTO')
+          .toString()
+          .toUpperCase(),
+      opcionesJson: (json['opcionesJson'] ?? json['OpcionesJson'])?.toString(),
+      requerido: json['requerido'] ?? json['Requerido'] ?? false,
+      esDatoSensible: json['esDatoSensible'] ?? json['EsDatoSensible'] ?? false,
+      orden: ((json['orden'] ?? json['Orden'] ?? 0) as num).toInt(),
+    );
+  }
+}
+
+/// Respuesta enviada por el prestador para un campo dinámico de cierre.
+class RespuestaCampoInput {
+  final int campoActividadId;
+  final String valor;
+
+  const RespuestaCampoInput({
+    required this.campoActividadId,
+    required this.valor,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'campoActividadId': campoActividadId,
+    'valor': valor,
+  };
+}
+
 /// Provider del repositorio operativo del prestador.
 final citasOperadorRepositoryProvider = Provider<CitasOperadorRepository>((
   ref,
@@ -381,8 +514,8 @@ final citasOperadorRepositoryProvider = Provider<CitasOperadorRepository>((
 
 /// Repositorio HTTP para la operación diaria del prestador contra el Backend .NET 10.
 ///
-/// Contexto: App Prestador - Perfil KYC, disponibilidad GPS, matching atómico y ejecución de Citas.
-/// Reglas UI/Negocio: Delega filtros geográficos, permisos KYC y bloqueo atómico 100 % al servidor.
+/// Contexto: App Prestador - Perfil KYC, disponibilidad GPS, matching, llegada UTC, cierre dinámico y calificación.
+/// Reglas UI/Negocio: Delega filtros geográficos, tiempos UTC, validación de formularios y bloqueo atómico al servidor.
 class CitasOperadorRepository {
   final Dio _dio;
 
@@ -492,6 +625,25 @@ class CitasOperadorRepository {
     }
   }
 
+  /// GET /api/Catalogos/actividades/{actividadId}/campos?etapa=Cierre
+  Future<List<CampoCierreActividad>> getCamposCierreActividad(
+    int actividadId,
+  ) async {
+    try {
+      final response = await _dio.get(
+        '/Catalogos/actividades/$actividadId/campos',
+        queryParameters: {'etapa': 'Cierre'},
+      );
+      return (response.data as List)
+          .map((e) => CampoCierreActividad.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw Exception(
+        _extraerError(e, 'No se pudo cargar el formulario de cierre'),
+      );
+    }
+  }
+
   /// PUT /api/Citas/{id}/asignar (bloqueo atómico en servidor)
   Future<String> aceptarCita(int citaId) async {
     try {
@@ -518,15 +670,62 @@ class CitasOperadorRepository {
     }
   }
 
-  /// PUT /api/Citas/{id}/finalizar
-  Future<String> finalizarCita(int citaId) async {
+  /// PUT /api/Citas/{id}/llegada (abre ventana UTC de confirmación del cliente)
+  Future<String> reportarLlegada(int citaId) async {
     try {
-      final response = await _dio.put('/Citas/$citaId/finalizar');
+      final response = await _dio.put('/Citas/$citaId/llegada');
+      final data = response.data as Map<String, dynamic>;
+      return (data['mensaje'] ?? data['Mensaje'] ?? 'Llegada reportada')
+          .toString();
+    } on DioException catch (e) {
+      throw Exception(_extraerError(e, 'No se pudo reportar tu llegada'));
+    }
+  }
+
+  /// PUT /api/Citas/{id}/finalizar (con respuestas dinámicas de cierre si aplican)
+  Future<String> finalizarCita(
+    int citaId, {
+    List<RespuestaCampoInput>? respuestasCampos,
+  }) async {
+    try {
+      final response = await _dio.put(
+        '/Citas/$citaId/finalizar',
+        data: {
+          if (respuestasCampos != null && respuestasCampos.isNotEmpty)
+            'respuestasCampos': respuestasCampos
+                .map((r) => r.toJson())
+                .toList(),
+        },
+      );
       final data = response.data as Map<String, dynamic>;
       return (data['mensaje'] ?? data['Mensaje'] ?? 'Servicio finalizado')
           .toString();
     } on DioException catch (e) {
       throw Exception(_extraerError(e, 'No se pudo finalizar el servicio'));
+    }
+  }
+
+  /// POST /api/Citas/{id}/calificar (calificación bidireccional al cliente)
+  Future<String> calificarCita({
+    required int citaId,
+    required int puntaje,
+    String? comentario,
+  }) async {
+    try {
+      final comentarioLimpio = comentario?.trim();
+      final response = await _dio.post(
+        '/Citas/$citaId/calificar',
+        data: {
+          'puntaje': puntaje,
+          if (comentarioLimpio != null && comentarioLimpio.isNotEmpty)
+            'comentario': comentarioLimpio,
+        },
+      );
+      final data = response.data as Map<String, dynamic>;
+      return (data['mensaje'] ?? data['Mensaje'] ?? 'Calificación registrada')
+          .toString();
+    } on DioException catch (e) {
+      throw Exception(_extraerError(e, 'No se pudo registrar la calificación'));
     }
   }
 

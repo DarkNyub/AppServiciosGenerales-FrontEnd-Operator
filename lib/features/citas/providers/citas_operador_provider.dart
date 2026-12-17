@@ -54,10 +54,10 @@ class CitasOperadorState {
   }
 }
 
-/// Notifier que orquesta disponibilidad GPS, radio dinámico, ofertas y servicios asignados.
+/// Notifier que orquesta disponibilidad GPS, radio dinámico, ofertas y ciclo completo de servicios asignados.
 ///
 /// Contexto: App Prestador - HomeScreen y ServicioEnCursoScreen.
-/// Reglas UI/Negocio: Exige GPS activo para conectarse, valida KYC en servidor y refresca bandejas tras cada acción.
+/// Reglas UI/Negocio: Exige GPS activo para conectarse, delega ventana UTC/cierre al servidor y refresca bandejas.
 class CitasOperadorNotifier extends Notifier<CitasOperadorState> {
   @override
   CitasOperadorState build() => const CitasOperadorState();
@@ -265,8 +265,8 @@ class CitasOperadorNotifier extends Notifier<CitasOperadorState> {
     }
   }
 
-  /// Finaliza el servicio asignado y recarga la bandeja del prestador.
-  Future<bool> finalizarServicio(int citaId) async {
+  /// Reporta llegada del operador al sitio y abre la ventana UTC de confirmación del cliente.
+  Future<bool> reportarLlegada(int citaId) async {
     state = state.copyWith(
       isProcessingCita: true,
       clearError: true,
@@ -275,7 +275,77 @@ class CitasOperadorNotifier extends Notifier<CitasOperadorState> {
 
     try {
       final repo = ref.read(citasOperadorRepositoryProvider);
-      final mensaje = await repo.finalizarCita(citaId);
+      final mensaje = await repo.reportarLlegada(citaId);
+      final misCitas = await repo.getMisCitas();
+
+      state = state.copyWith(
+        isProcessingCita: false,
+        misCitas: misCitas,
+        mensajeExito: mensaje,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isProcessingCita: false,
+        error: e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    }
+  }
+
+  /// Finaliza el servicio en curso enviando las respuestas del formulario dinámico de cierre.
+  Future<bool> finalizarServicio(
+    int citaId, {
+    List<RespuestaCampoInput>? respuestasCampos,
+  }) async {
+    state = state.copyWith(
+      isProcessingCita: true,
+      clearError: true,
+      clearMensaje: true,
+    );
+
+    try {
+      final repo = ref.read(citasOperadorRepositoryProvider);
+      final mensaje = await repo.finalizarCita(
+        citaId,
+        respuestasCampos: respuestasCampos,
+      );
+      final misCitas = await repo.getMisCitas();
+
+      state = state.copyWith(
+        isProcessingCita: false,
+        misCitas: misCitas,
+        mensajeExito: mensaje,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isProcessingCita: false,
+        error: e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    }
+  }
+
+  /// Envía la calificación del operador hacia el cliente sobre una cita finalizada.
+  Future<bool> calificarCliente({
+    required int citaId,
+    required int puntaje,
+    String? comentario,
+  }) async {
+    state = state.copyWith(
+      isProcessingCita: true,
+      clearError: true,
+      clearMensaje: true,
+    );
+
+    try {
+      final repo = ref.read(citasOperadorRepositoryProvider);
+      final mensaje = await repo.calificarCita(
+        citaId: citaId,
+        puntaje: puntaje,
+        comentario: comentario,
+      );
       final misCitas = await repo.getMisCitas();
 
       state = state.copyWith(
@@ -327,22 +397,40 @@ final citasOperadorProvider =
       return CitasOperadorNotifier();
     });
 
-/// Agrupa detalle y respuestas Ley 1581 para la pantalla de Servicio en Curso.
+/// Agrupa detalle, respuestas Ley 1581 y campos dinámicos de etapa Cierre para ServicioEnCursoScreen.
 class DetalleCitaOperadorData {
   final CitaOperador cita;
   final List<RespuestaCampoCita> respuestas;
+  final List<CampoCierreActividad> camposCierre;
 
-  const DetalleCitaOperadorData({required this.cita, required this.respuestas});
+  const DetalleCitaOperadorData({
+    required this.cita,
+    required this.respuestas,
+    required this.camposCierre,
+  });
 }
 
-/// Carga detalle y respuestas autorizadas de una Cita asignada al operador.
+/// Carga detalle, respuestas autorizadas y campos dinámicos de cierre de una Cita asignada.
 final detalleCitaOperadorProvider = FutureProvider.autoDispose
     .family<DetalleCitaOperadorData, int>((ref, citaId) async {
       final repo = ref.read(citasOperadorRepositoryProvider);
       final cita = await repo.getDetalleCita(citaId);
-      final respuestas = cita.estaActiva
-          ? await repo.getRespuestasCita(citaId)
-          : const <RespuestaCampoCita>[];
 
-      return DetalleCitaOperadorData(cita: cita, respuestas: respuestas);
+      final respuestasFuture = cita.estaActiva
+          ? repo.getRespuestasCita(citaId)
+          : Future.value(const <RespuestaCampoCita>[]);
+      final camposCierreFuture = cita.estado == 'EnCurso'
+          ? repo.getCamposCierreActividad(cita.actividadId)
+          : Future.value(const <CampoCierreActividad>[]);
+
+      final (respuestas, camposCierre) = await (
+        respuestasFuture,
+        camposCierreFuture,
+      ).wait;
+
+      return DetalleCitaOperadorData(
+        cita: cita,
+        respuestas: respuestas,
+        camposCierre: camposCierre,
+      );
     });

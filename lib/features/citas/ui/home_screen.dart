@@ -44,6 +44,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return Colors.blue;
       case 'EnCamino':
         return Colors.deepOrange;
+      case 'EnSitio':
+        return Colors.amber.shade800;
+      case 'EnCurso':
+        return Colors.teal;
       case 'Finalizada':
         return Colors.green;
       case 'Cancelada':
