@@ -505,6 +505,132 @@ class RespuestaCampoInput {
   };
 }
 
+/// Asiento contable inmutable del ledger de cartera del prestador.
+class MovimientoCartera {
+  final int id;
+  final int? citaId;
+  final String tipoMovimiento;
+  final int montoBruto;
+  final int porcentajeComisionAplicado;
+  final int comisionPlataforma;
+  final int montoNeto;
+  final String moneda;
+  final String referenciaIdempotencia;
+  final String descripcion;
+  final DateTime fechaRegistroUtc;
+
+  const MovimientoCartera({
+    required this.id,
+    this.citaId,
+    required this.tipoMovimiento,
+    required this.montoBruto,
+    required this.porcentajeComisionAplicado,
+    required this.comisionPlataforma,
+    required this.montoNeto,
+    required this.moneda,
+    required this.referenciaIdempotencia,
+    required this.descripcion,
+    required this.fechaRegistroUtc,
+  });
+
+  factory MovimientoCartera.fromJson(Map<String, dynamic> json) {
+    final fechaRaw =
+        (json['fechaRegistroUtc'] ?? json['FechaRegistroUtc'] ?? '').toString();
+    return MovimientoCartera(
+      id: ((json['id'] ?? json['Id'] ?? 0) as num).toInt(),
+      citaId: ((json['citaId'] ?? json['CitaId']) as num?)?.toInt(),
+      tipoMovimiento: (json['tipoMovimiento'] ?? json['TipoMovimiento'] ?? '')
+          .toString(),
+      montoBruto: ((json['montoBruto'] ?? json['MontoBruto'] ?? 0) as num)
+          .toInt(),
+      porcentajeComisionAplicado:
+          ((json['porcentajeComisionAplicado'] ??
+                      json['PorcentajeComisionAplicado'] ??
+                      0)
+                  as num)
+              .toInt(),
+      comisionPlataforma:
+          ((json['comisionPlataforma'] ?? json['ComisionPlataforma'] ?? 0)
+                  as num)
+              .toInt(),
+      montoNeto: ((json['montoNeto'] ?? json['MontoNeto'] ?? 0) as num).toInt(),
+      moneda: (json['moneda'] ?? json['Moneda'] ?? 'COP').toString(),
+      referenciaIdempotencia:
+          (json['referenciaIdempotencia'] ??
+                  json['ReferenciaIdempotencia'] ??
+                  '')
+              .toString(),
+      descripcion: (json['descripcion'] ?? json['Descripcion'] ?? '')
+          .toString(),
+      fechaRegistroUtc: DateTime.tryParse(fechaRaw) ?? DateTime.now().toUtc(),
+    );
+  }
+}
+
+/// Resumen financiero de la cartera digital del operador derivado del ledger ACID.
+///
+/// Contexto: App Prestador - Pestaña Mi cartera.
+/// Reglas UI/Negocio: Muestra saldo, comisiones e historial calculados 100 % en el servidor.
+class CarteraOperador {
+  final int operadorId;
+  final String moneda;
+  final int saldoDisponible;
+  final int totalGanadoHistorico;
+  final int totalComisionesPlataforma;
+  final int cantidadServiciosLiquidados;
+  final String? medioPagoNombre;
+  final String numeroCuentaPago;
+  final List<MovimientoCartera> movimientos;
+
+  const CarteraOperador({
+    required this.operadorId,
+    required this.moneda,
+    required this.saldoDisponible,
+    required this.totalGanadoHistorico,
+    required this.totalComisionesPlataforma,
+    required this.cantidadServiciosLiquidados,
+    this.medioPagoNombre,
+    required this.numeroCuentaPago,
+    required this.movimientos,
+  });
+
+  factory CarteraOperador.fromJson(Map<String, dynamic> json) {
+    final rawMovs = (json['movimientos'] ?? json['Movimientos'] ?? []) as List;
+    return CarteraOperador(
+      operadorId: ((json['operadorId'] ?? json['OperadorId'] ?? 0) as num)
+          .toInt(),
+      moneda: (json['moneda'] ?? json['Moneda'] ?? 'COP').toString(),
+      saldoDisponible:
+          ((json['saldoDisponible'] ?? json['SaldoDisponible'] ?? 0) as num)
+              .toInt(),
+      totalGanadoHistorico:
+          ((json['totalGanadoHistorico'] ?? json['TotalGanadoHistorico'] ?? 0)
+                  as num)
+              .toInt(),
+      totalComisionesPlataforma:
+          ((json['totalComisionesPlataforma'] ??
+                      json['TotalComisionesPlataforma'] ??
+                      0)
+                  as num)
+              .toInt(),
+      cantidadServiciosLiquidados:
+          ((json['cantidadServiciosLiquidados'] ??
+                      json['CantidadServiciosLiquidados'] ??
+                      0)
+                  as num)
+              .toInt(),
+      medioPagoNombre: (json['medioPagoNombre'] ?? json['MedioPagoNombre'])
+          ?.toString(),
+      numeroCuentaPago:
+          (json['numeroCuentaPago'] ?? json['NumeroCuentaPago'] ?? '')
+              .toString(),
+      movimientos: rawMovs
+          .map((e) => MovimientoCartera.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
 /// Provider del repositorio operativo del prestador.
 final citasOperadorRepositoryProvider = Provider<CitasOperadorRepository>((
   ref,
@@ -726,6 +852,16 @@ class CitasOperadorRepository {
           .toString();
     } on DioException catch (e) {
       throw Exception(_extraerError(e, 'No se pudo registrar la calificación'));
+    }
+  }
+
+  /// GET /api/Pagos/cartera (saldo disponible e historial inmutable del ledger ACID).
+  Future<CarteraOperador> getMiCartera() async {
+    try {
+      final response = await _dio.get('/Pagos/cartera');
+      return CarteraOperador.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw Exception(_extraerError(e, 'No se pudo consultar tu cartera'));
     }
   }
 

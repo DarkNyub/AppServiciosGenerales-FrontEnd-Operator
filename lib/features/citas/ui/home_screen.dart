@@ -6,6 +6,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/citas_operador_repository.dart';
 import '../providers/citas_operador_provider.dart';
+import 'cartera_operador_tab.dart';
 
 /// Tablero operativo principal del prestador con control KYC, GPS, ofertas y servicios asignados.
 ///
@@ -141,7 +142,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       indicatorColor: Colors.blue[800],
                       tabs: [
                         Tab(text: 'Ofertas (${state.ofertas.length})'),
-                        Tab(text: 'Mis servicios (${state.misCitas.length})'),
+                        Tab(text: 'Servicios (${state.misCitas.length})'),
+                        const Tab(text: 'Mi cartera'),
                       ],
                     ),
                   ),
@@ -150,6 +152,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         _buildTabOfertas(state),
                         _buildTabMisServicios(state),
+                        const CarteraOperadorTab(),
                       ],
                     ),
                   ),
