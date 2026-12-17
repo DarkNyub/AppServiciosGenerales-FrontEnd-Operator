@@ -3,15 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_provider.dart';
 
-/// Modelo de medio de transporte activo devuelto por el Backend.
+/// Modelo de medio de transporte activo devuelto por el Backend con su ícono en BD.
 class MedioTransporte {
   final int id;
   final String nombre;
+  final String? imagenUrl;
   final bool activo;
 
   const MedioTransporte({
     required this.id,
     required this.nombre,
+    this.imagenUrl,
     this.activo = true,
   });
 
@@ -19,6 +21,7 @@ class MedioTransporte {
     return MedioTransporte(
       id: json['id'] ?? json['Id'],
       nombre: json['nombre'] ?? json['Nombre'] ?? '',
+      imagenUrl: json['imagenUrl'] ?? json['ImagenUrl'],
       activo: json['activo'] ?? json['Activo'] ?? true,
     );
   }
@@ -67,6 +70,7 @@ class MedioPago {
   final String tipoIntegracion;
   final bool aceptaMultiplesMonedas;
   final String monedaPorDefecto;
+  final String? imagenUrl;
 
   const MedioPago({
     required this.id,
@@ -76,6 +80,7 @@ class MedioPago {
     required this.tipoIntegracion,
     required this.aceptaMultiplesMonedas,
     required this.monedaPorDefecto,
+    this.imagenUrl,
   });
 
   factory MedioPago.fromJson(Map<String, dynamic> json) {
@@ -91,14 +96,10 @@ class MedioPago {
           false,
       monedaPorDefecto:
           json['monedaPorDefecto'] ?? json['MonedaPorDefecto'] ?? 'COP',
+      imagenUrl: json['imagenUrl'] ?? json['ImagenUrl'],
     );
   }
 }
-
-/// Provider del repositorio de catálogos para App Prestador.
-final catalogosRepositoryProvider = Provider<CatalogosRepository>((ref) {
-  return CatalogosRepository(ref.read(dioProvider));
-});
 
 /// Modelo de ciudad con cobertura activa donde puede operar el prestador.
 class Ciudad {
@@ -131,10 +132,15 @@ class Ciudad {
   }
 }
 
+/// Provider del repositorio de catálogos para App Prestador.
+final catalogosRepositoryProvider = Provider<CatalogosRepository>((ref) {
+  return CatalogosRepository(ref.read(dioProvider));
+});
+
 /// Consume los catálogos dinámicos activos del Backend para el registro del prestador.
 ///
 /// Contexto: App Prestador - Carga inicial de registro.
-/// Reglas UI/Negocio: Solo muestra elementos activos gobernados desde PostgreSQL.
+/// Reglas UI/Negocio: Solo muestra elementos activos gobernados desde PostgreSQL (Cero Hardcode).
 class CatalogosRepository {
   final Dio _dio;
 
@@ -178,16 +184,6 @@ class CatalogosRepository {
     }
   }
 
-  String _extraerError(DioException e, String fallback) {
-    if (e.response?.data is Map) {
-      return (e.response?.data['mensaje'] ??
-              e.response?.data['Mensaje'] ??
-              fallback)
-          .toString();
-    }
-    return fallback;
-  }
-
   /// GET /api/Catalogos/ciudades
   Future<List<Ciudad>> getCiudades() async {
     try {
@@ -198,5 +194,15 @@ class CatalogosRepository {
     } on DioException catch (e) {
       throw Exception(_extraerError(e, 'Error al cargar ciudades activas'));
     }
+  }
+
+  String _extraerError(DioException e, String fallback) {
+    if (e.response?.data is Map) {
+      return (e.response?.data['mensaje'] ??
+              e.response?.data['Mensaje'] ??
+              fallback)
+          .toString();
+    }
+    return fallback;
   }
 }
