@@ -83,6 +83,9 @@ class AuthRepository {
           email: data['email'] ?? data['Email'],
           usuarioId: data['usuarioId'] ?? data['UsuarioId'],
         );
+        if (_ultimoTokenFcm != null) {
+          await registrarDispositivoFcm(_ultimoTokenFcm!);
+        }
         return true;
       }
 
